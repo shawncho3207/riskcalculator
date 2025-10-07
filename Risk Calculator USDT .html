@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Risk Calculator</title>
+  <style>
+    :root {
+      --page-bg: #f9fafb; --container-bg: #fff; --text-primary: #111; --text-secondary: #555;
+      --border-color: #d1d5db; --input-bg: #fff; --result-bg: #f3f4f6; --preset-bg: #f9fafb;
+      --preset-hover-bg: #f3f4f6; --shadow: 0 4px 20px rgba(0,0,0,0.08); --accent: #3b82f6; --accent-hover: #2563eb;
+    }
+    [data-theme='dark'] {
+      --page-bg: #111827; --container-bg: #1f2937; --text-primary: #f9fafb; --text-secondary: #9ca3af;
+      --border-color: #4b5563; --input-bg: #374151; --result-bg: #111827; --preset-bg: #374151;
+      --preset-hover-bg: #4b5563; --shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: 'Inter', sans-serif; background: var(--page-bg); color: var(--text-primary);
+      display: flex; justify-content: center; align-items: center; padding: 20px;
+      transition: background-color 0.3s, color 0.3s;
+    }
+    .container {
+      position: relative; background: var(--container-bg); padding: 25px; border-radius: 16px;
+      width: 100%; max-width: 500px; box-shadow: var(--shadow); transition: background-color 0.3s, max-width 0.4s ease;
+    }
+    .calculator-wrapper { display: flex; flex-direction: column; }
+    #themeToggle {
+      position: absolute; top: 20px; right: 20px; background: none; border: none; font-size: 22px; cursor: pointer; padding: 5px; z-index: 10;
+    }
+    h2 { text-align: center; margin-bottom: 20px; color: var(--text-primary); font-size: 1.5rem; font-weight: 600; }
+    label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; color: var(--text-secondary); }
+    input, select {
+      width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg);
+      color: var(--text-primary); font-size: 14px; outline: none; transition: border 0.2s, box-shadow 0.2s, background-color 0.2s; box-sizing: border-box; 
+    }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59,130,246,0.2); background-color: var(--container-bg); }
+    hr { border: none; border-top: 1px solid var(--border-color); margin: 24px 0; }
+    .form-row { display: flex; gap: 16px; }
+    .form-group { margin-bottom: 16px; flex: 1; }
+    @media (max-width: 899px) and (orientation: landscape) { .form-group { margin-bottom: 12px; } hr { margin: 16px 0; } } 
+    @media (max-width: 500px) { .form-row { flex-direction: column; gap: 0; } }
+    
+    .direction-buttons { display: flex; width: 100%; gap: 12px; }
+    .direction-buttons button {
+      flex-grow: 1; padding: 12px; font-size: 14px; font-weight: 600; color: white; border-radius: 8px; border: 2px solid transparent;
+      cursor: pointer; filter: grayscale(60%) brightness(0.95); transition: transform 0.1s, filter 0.2s, border-color 0.2s;
+    }
+    .direction-buttons button.long-btn { background-color: #16a34a; }
+    .direction-buttons button.short-btn { background-color: #dc2626; }
+    .direction-buttons button.active { filter: grayscale(0%) brightness(1.1); border-color: var(--accent); transform: translateY(-2px); }
+
+    .leverage-presets { display: flex; gap: 8px; margin-bottom: 12px; }
+    .leverage-presets button {
+      flex-grow: 1; padding: 8px; font-size: 13px; font-weight: 500; border-radius: 6px; border: 1px solid var(--border-color);
+      background: var(--preset-bg); color: var(--text-secondary); cursor: pointer; transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .leverage-presets button:hover { background-color: var(--preset-hover-bg); border-color: var(--text-secondary); }
+    .leverage-control { display: flex; align-items: center; gap: 12px; }
+    .leverage-control input[type="range"] { flex-grow: 1; }
+    .leverage-input-wrapper { display: flex; align-items: center; border: 1px solid var(--border-color); border-radius: 8px; background-color: var(--input-bg); padding-right: 12px; }
+    .leverage-input-wrapper input[type="number"] { width: 60px; text-align: right; border: none; padding-right: 4px; background-color: transparent; color: var(--text-primary); }
+    .leverage-input-wrapper input[type="number"]::-webkit-inner-spin-button, 
+    .leverage-input-wrapper input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .leverage-input-wrapper span { font-weight: 500; color: var(--text-secondary); }
+    
+    .input-wrapper { position: relative; width: 100%; }
+    .input-wrapper #pasteBtn { position: absolute; right: 1px; top: 1px; bottom: 1px; border: none; background: none; padding: 0 12px; font-size: 16px; cursor: pointer; opacity: 0.6; transition: opacity 0.2s; }
+    .input-wrapper #pasteBtn:hover { opacity: 1; }
+    .input-wrapper input { padding-right: 40px; }
+
+    #takeProfit:not(:focus) { background-color: rgba(22, 163, 74, 0.05); }
+    #stop:not(:focus) { background-color: rgba(220, 38, 38, 0.05); }
+    [data-theme='dark'] #takeProfit:not(:focus) { background-color: rgba(22, 163, 74, 0.1); }
+    [data-theme='dark'] #stop:not(:focus) { background-color: rgba(220, 38, 38, 0.1); }
+
+    #calculateBtn { width: 100%; margin-top: 20px; padding: 14px; border: none; border-radius: 8px; background: var(--accent); color: white; font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color 0.2s, transform 0.1s; }
+    #calculateBtn:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    
+    .result {
+      padding: 18px; border-radius: 10px; background: var(--result-bg);
+      border: 1px solid transparent; transition: background-color 0.2s, border-color 0.2s;
+    }
+    
+    #result-placeholder, .result-error { color: var(--text-secondary); text-align: center; font-size: 14px; }
+    .metric-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+    .metric-label { font-size: 14px; color: var(--text-secondary); }
+    .metric-value { font-size: 20px; font-weight: 600; color: var(--text-primary); }
+    .result-hr { border: none; border-top: 1px solid var(--border-color); margin: 16px 0; }
+    .tolerance-status { text-align: center; font-size: 16px; font-weight: 600; margin-top: 20px; padding: 10px; border-radius: 8px; }
+    .tolerance-status.success { color: #16a34a; background-color: rgba(22, 163, 74, 0.1); }
+    .tolerance-status.warning { color: #dc2626; background-color: rgba(220, 38, 38, 0.1); }
+    .hidden { display: none !important; }
+
+    .highlight { color: #16a34a; }
+    .warn { color: #dc2626; }
+
+    @media (min-width: 900px) {
+        .container { max-width: 960px; }
+        .calculator-wrapper { flex-direction: row; gap: 30px; }
+        .controls, .output { flex: 1; }
+        .output { margin-top: 38px; }
+        .result { height: 100%; margin: 0; display: flex; flex-direction: column; padding: 25px; }
+        #calculateBtn { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <button id="themeToggle" title="Toggle theme">🌙</button>
+    <div class="calculator-wrapper">
+      <div class="controls">
+        <h2>Risk Calculator</h2>
+
+        <div class="form-group"><label>Account Balance (USDT)</label><input type="number" id="balance" step="0.01"></div>
+        <div class="form-group"><label>Risk % of Balance: <span id="riskLabel">2%</span></label><input type="range" id="riskPercent" min="0.5" max="5" step="0.1" value="2" oninput="document.getElementById('riskLabel').innerText=this.value+'%'"></div>
+        <hr>
+        <div class="form-group"><label>Capital Allocated (USDT) <small>(optional)</small></label><input type="number" id="capital" step="0.01"></div>
+        <div class="form-group"><label>Entry Price (USDT)</label><input type="number" id="entry" step="0.0001"></div>
+        <div class="form-row">
+          <div class="form-group"><label>Stop Loss (USDT)</label><div class="input-wrapper"><input type="number" id="stop" step="0.0001"><button id="pasteBtn" title="Paste from clipboard">📋</button></div></div>
+          <div class="form-group"><label>Take Profit (USDT) <small>(optional)</small></label><input type="number" id="takeProfit" step="0.0001"></div>
+        </div>
+        <div class="form-group"><label>Leverage</label><div class="leverage-presets"><button class="preset-btn">2x</button><button class="preset-btn">5x</button><button class="preset-btn">10x</button><button class="preset-btn">15x</button><button class="preset-btn">20x</button><button class="preset-btn">30x</button></div><div class="leverage-control"><input type="range" id="leverageSlider" min="1" max="50" value="10"><div class="leverage-input-wrapper"><input type="number" id="leverageInput" min="1" max="50" value="10"><span>x</span></div></div></div>
+        <hr>
+        <div class="form-group"><label>Direction</label><div class="direction-buttons"><button id="longBtn" class="long-btn active">Long</button><button id="shortBtn" class="short-btn">Short</button></div></div>
+        <button id="calculateBtn" onclick="calculate()">Check Risk</button>
+      </div>
+      <div class="output">
+        <div class="result" id="result">
+          <div id="result-placeholder">Results will appear here.</div>
+          <div id="result-data" class="hidden">
+            <div id="suggested-capital-section" class="metric-row"><span class="metric-label">Suggested Capital</span><span id="suggested-capital-value" class="metric-value highlight"></span></div>
+            <div id="risk-on-trade-section" class="metric-row"><span class="metric-label">Risk on Trade</span><span id="risk-value" class="metric-value"></span></div>
+            <div class="metric-row"><span class="metric-label">Allowed Risk</span><span id="allowed-risk-value" class="metric-value"></span></div>
+            
+            <!-- ✅ New total position section -->
+            <div id="total-position-section" class="metric-row">
+              <span class="metric-label">Total Position Value</span>
+              <span id="total-position-value" class="metric-value highlight"></span>
+            </div>
+
+            <div id="profit-section">
+                <hr class="result-hr">
+                <div class="metric-row"><span class="metric-label">Potential Profit</span><span id="profit-value" class="metric-value highlight"></span></div>
+                <div class="metric-row"><span class="metric-label">Risk/Reward Ratio</span><span id="rr-ratio-value" class="metric-value"></span></div>
+            </div>
+            <hr class="result-hr">
+            <div class="metric-row"><span class="metric-label">Est. Liquidation Price</span><span id="liquidation-price-value" class="metric-value warn"></span></div>
+            <div id="tolerance-message" class="tolerance-status"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const longBtn = document.getElementById('longBtn'), shortBtn = document.getElementById('shortBtn'), pasteBtn = document.getElementById('pasteBtn');
+      const stopLossInput = document.getElementById('stop'), leverageSlider = document.getElementById('leverageSlider'), leverageInput = document.getElementById('leverageInput');
+      const presetBtns = document.querySelectorAll('.preset-btn'), allInputs = document.querySelectorAll('input, .preset-btn, .direction-buttons button');
+      const resultPlaceholder = document.getElementById('result-placeholder'), resultData = document.getElementById('result-data'), resultDiv = document.getElementById('result');
+      
+      const suggestedCapitalValueEl = document.getElementById('suggested-capital-value');
+      const riskOnTradeSectionEl = document.getElementById('risk-on-trade-section');
+      const riskValueEl = document.getElementById('risk-value'), allowedRiskValueEl = document.getElementById('allowed-risk-value');
+      const profitSectionEl = document.getElementById('profit-section'), profitValueEl = document.getElementById('profit-value'), rrRatioValueEl = document.getElementById('rr-ratio-value');
+      const liquidationPriceValueEl = document.getElementById('liquidation-price-value'), toleranceMessageEl = document.getElementById('tolerance-message');
+      const totalPositionValueEl = document.getElementById('total-position-value');
+
+      longBtn.addEventListener('click', () => { longBtn.classList.add('active'); shortBtn.classList.remove('active'); });
+      shortBtn.addEventListener('click', () => { shortBtn.classList.add('active'); longBtn.classList.remove('active'); });
+      pasteBtn.addEventListener('click', async () => { try { const text = await navigator.clipboard.readText(); if (text) stopLossInput.value = parseFloat(text); } catch (err) { console.error('Failed to read clipboard.', err); } });
+      leverageSlider.addEventListener('input', (e) => { leverageInput.value = e.target.value; });
+      leverageInput.addEventListener('input', (e) => { leverageSlider.value = e.target.value; });
+      presetBtns.forEach(btn => { btn.addEventListener('click', () => { const value = parseInt(btn.innerText.replace('x', '')); leverageSlider.value = value; leverageInput.value = value; }); });
+      allInputs.forEach(input => { input.addEventListener('input', () => { if (window.innerWidth >= 900) calculate(); }); if (input.tagName === 'BUTTON') { input.addEventListener('click', () => { if (window.innerWidth >= 900) calculate(); }); } });
+
+      const themeToggle = document.getElementById('themeToggle'); const body = document.body;
+      const applyTheme = (theme) => { body.dataset.theme = theme; themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙'; localStorage.setItem('theme', theme); };
+      themeToggle.addEventListener('click', () => { const newTheme = body.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(newTheme); });
+      const savedTheme = localStorage.getItem('theme'), prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+      
+      window.calculate = function() {
+          resultDiv.classList.remove('result-warn');
+          resultPlaceholder.classList.remove('hidden');
+          resultData.classList.add('hidden');
+          resultPlaceholder.innerHTML = 'Calculating...';
+
+          const balanceUSDT = parseFloat(document.getElementById("balance").value);
+          const entry = parseFloat(document.getElementById("entry").value);
+          const takeProfit = parseFloat(document.getElementById("takeProfit").value);
+          const stop = parseFloat(document.getElementById("stop").value);
+          const leverage = parseFloat(document.getElementById("leverageSlider").value);
+          const direction = document.getElementById('longBtn').classList.contains('active') ? 'long' : 'short';
+          const riskPercent = parseFloat(document.getElementById("riskPercent").value);
+          const capital = parseFloat(document.getElementById("capital").value);
+
+          if (!balanceUSDT || !entry || !stop) {
+              resultPlaceholder.innerHTML = 'Please fill in Balance, Entry Price, and Stop Loss.';
+              return;
+          }
+          
+          const maxRisk = balanceUSDT * (riskPercent / 100);
+          const liquidationPrice = (direction === "long") ? entry * (1 - (1 / leverage)) : entry * (1 + (1 / leverage));
+          const priceDiff = (direction === "long") ? (entry - stop) : (stop - entry);
+
+          if (priceDiff <= 0) {
+              resultPlaceholder.innerHTML = '<span class="warn">Invalid Stop Loss for chosen direction.</span>';
+              return;
+          }
+
+          const targetPositionSize = maxRisk / priceDiff;
+          const suggestedCapital = (targetPositionSize * entry) / leverage;
+          const capitalUsed = (capital && capital > 0) ? capital : suggestedCapital;
+          const totalPosition = capitalUsed * leverage;
+
+          suggestedCapitalValueEl.innerText = `${suggestedCapital.toFixed(2)} USDT`;
+          allowedRiskValueEl.innerText = `${maxRisk.toFixed(2)} USDT (${riskPercent}%)`;
+          liquidationPriceValueEl.innerText = `${liquidationPrice.toFixed(4)} USDT`;
+          totalPositionValueEl.innerText = `${totalPosition.toFixed(2)} USDT`;
+
+          if (capital && capital > 0) {
+              const positionSize = (capital * leverage) / entry;
+              const risk = positionSize * priceDiff;
+              const percentRisked = (risk / balanceUSDT) * 100;
+              
+              riskValueEl.innerText = `${risk.toFixed(2)} USDT (${percentRisked.toFixed(2)}%)`;
+              riskOnTradeSectionEl.classList.remove('hidden');
+              
+              toleranceMessageEl.classList.remove('success', 'warning');
+              if (risk <= maxRisk * 1.001) { 
+                  toleranceMessageEl.innerText = '✅ Within risk tolerance.';
+                  toleranceMessageEl.classList.add('success');
+              } else {
+                  toleranceMessageEl.innerText = '❌ Too much risk.';
+                  toleranceMessageEl.classList.add('warning');
+                  resultDiv.classList.add('result-warn');
+              }
+              toleranceMessageEl.classList.remove('hidden');
+          } else {
+              riskOnTradeSectionEl.classList.add('hidden');
+              toleranceMessageEl.classList.add('hidden');
+          }
+
+          if (takeProfit) {
+              const profitDiff = (direction === "long") ? (takeProfit - entry) : (entry - takeProfit);
+              if (profitDiff > 0) {
+                  const capitalForProfit = (capital && capital > 0) ? capital : suggestedCapital;
+                  const positionSizeForProfit = (capitalForProfit * leverage) / entry;
+                  const profit = positionSizeForProfit * profitDiff;
+                  const riskForRatio = (capital && capital > 0) ? (positionSizeForProfit * priceDiff) : maxRisk;
+                  const rrRatio = profit / riskForRatio;
+
+                  profitValueEl.innerText = `${profit.toFixed(2)} USDT`;
+                  rrRatioValueEl.innerText = `1 : ${rrRatio.toFixed(2)}`;
+                  profitSectionEl.classList.remove('hidden');
+              } else {
+                  profitSectionEl.classList.add('hidden');
+              }
+          } else {
+              profitSectionEl.classList.add('hidden');
+          }
+          
+          resultPlaceholder.classList.add('hidden');
+          resultData.classList.remove('hidden');
+      };
+    });
+  </script>
+</body>
+</html>
